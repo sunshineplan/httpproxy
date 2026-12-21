@@ -25,13 +25,20 @@ func NewServer(base *Base) *Server {
 }
 
 func (*Server) HTTP(user user, lim *limiter.Limiter, w http.ResponseWriter, r *http.Request) {
-	resp, err := http.DefaultTransport.RoundTrip(r)
+	out := r.Clone(r.Context())
+	out.RequestURI = ""
+	out.Header = r.Header.Clone()
+	out.Header.Del("Proxy-Authorization")
+	out.Header.Del("Proxy-Connection")
+	removeHopByHopHeaders(out.Header)
+	out.Close = false
+	resp, err := http.DefaultTransport.RoundTrip(out)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusServiceUnavailable)
 		return
 	}
 	defer resp.Body.Close()
-
+	removeHopByHopHeaders(resp.Header)
 	header := w.Header()
 	for k, vv := range resp.Header {
 		for _, v := range vv {
