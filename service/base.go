@@ -117,21 +117,21 @@ func (base *Base) Auth(w http.ResponseWriter, r *http.Request) (user, *limiter.L
 		if !ok {
 			if base.allowAgent(agent) {
 				authRequired.Do(func() { accessLogger.Printf("%s[%s] Proxy Authentication Required", r.RemoteAddr, agent) })
-				w.Header().Add("Proxy-Authenticate", `Basic realm="HTTP(S) Proxy Server"`)
-				http.Error(w, "", http.StatusProxyAuthRequired)
+				w.Header().Set("Proxy-Authenticate", `Basic realm="HTTP(S) Proxy Server"`)
+				w.WriteHeader(http.StatusProxyAuthRequired)
 				return user{}, nil, false
 			} else {
 				authFailed.Do(func() { errorLogger.Printf("%s[%s] Proxy Authentication Not Allowed", r.RemoteAddr, agent) })
-				http.Error(w, "not found", http.StatusNotFound)
+				http.NotFound(w, r)
 				return user{}, nil, false
 			}
 		} else if found, exceeded, limit := base.checkAccount(auth); !found {
 			authFailed.Do(func() { errorLogger.Printf("%s[%s] Proxy Authentication Failed - %v", r.RemoteAddr, agent, auth) })
 			if base.allowAgent(agent) {
-				w.Header().Add("Proxy-Authenticate", `Basic realm="HTTP(S) Proxy Server"`)
-				http.Error(w, "", http.StatusProxyAuthRequired)
+				w.Header().Set("Proxy-Authenticate", `Basic realm="HTTP(S) Proxy Server"`)
+				w.WriteHeader(http.StatusProxyAuthRequired)
 			} else {
-				http.Error(w, "not found", http.StatusNotFound)
+				http.NotFound(w, r)
 			}
 			return user{}, nil, false
 		} else if found && exceeded {

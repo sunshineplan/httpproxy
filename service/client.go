@@ -136,15 +136,21 @@ func (c *Client) HTTP(user user, lim *limiter.Limiter, w http.ResponseWriter, r 
 		http.Error(w, err.Error(), http.StatusServiceUnavailable)
 		return
 	}
-
-	resp, err := http.ReadResponse(bufio.NewReader(conn), r)
+	out := r.Clone(r.Context())
+	out.RequestURI = ""
+	out.Header = r.Header.Clone()
+	out.Header.Del("Proxy-Authorization")
+	out.Header.Del("Proxy-Connection")
+	removeHopByHopHeaders(out.Header)
+	out.Close = false
+	resp, err := http.ReadResponse(bufio.NewReader(conn), out)
 	if err != nil {
 		conn.Close()
 		http.Error(w, err.Error(), http.StatusServiceUnavailable)
 		return
 	}
 	defer resp.Body.Close()
-
+	removeHopByHopHeaders(resp.Header)
 	header := w.Header()
 	for k, vv := range resp.Header {
 		for _, v := range vv {
